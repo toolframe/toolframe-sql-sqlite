@@ -42,6 +42,7 @@ cd "$project"
 uv sync --locked --group dev --python "$python_version"
 "$UV_PROJECT_ENVIRONMENT/bin/python" --version
 "$UV_PROJECT_ENVIRONMENT/bin/ruff" check src tests scripts
+"$UV_PROJECT_ENVIRONMENT/bin/ruff" format --check src tests scripts
 "$UV_PROJECT_ENVIRONMENT/bin/python" -m pytest -q
 bash -n scripts/validate.sh
 
