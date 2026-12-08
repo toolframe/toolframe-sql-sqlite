@@ -22,11 +22,13 @@ uvx ruff==0.16.8 format src tests scripts
 prek run --all-files
 ```
 
+For executable Python scripts without a filename extension, pass the script path
+to Ruff to apply fixes.
+
 The Ruff version and checked paths are pinned in
 [the hook configuration](.pre-commit-config.yaml); the Python rules remain in
-[pyproject.toml](pyproject.toml). CI uses these same hooks on all tracked files
-within their configured paths. Existing package, integration, and release checks
-run independently.
+[pyproject.toml](pyproject.toml). Package CI runs these hooks on all matching
+tracked files before testing the package.
 
 ## Branches and commits
 
@@ -42,6 +44,7 @@ Commits with its default subject length of 5–80 characters. Pull requests chec
 their commits and title so the title can be used for a Conventional Commit when
 squash merging.
 
-Local hooks can be bypassed. CI reports `branch-policy`, `code-quality`, and
-`commit-policy`; maintainers must configure required status checks separately to
-make passing checks a merge requirement.
+On pull requests, `branch-policy` checks branch names and `commit-policy` checks
+commits and PR titles. Require `validate` in branch protection to
+gate merges on Ruff and the package tests. Dispatch the Code quality workflow
+to run the standalone `code-quality` job.

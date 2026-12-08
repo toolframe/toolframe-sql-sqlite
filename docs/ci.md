@@ -56,8 +56,9 @@ Public siblings need no additional token. Private SDK access uses the optional
 read-only `TOOLFRAME_READ_TOKEN` described in [releasing](releasing.md). The default
 `GITHUB_TOKEN` cannot read private siblings; untrusted fork PRs receive no secrets.
 
-Package validation checks Ruff lint and formatting. Dispatch `quality.yml`
-for a separate lint check.
+Package CI runs the Ruff hooks on tracked files, including Python scripts
+with a shebang and no filename extension. Dispatch `quality.yml` to run the
+same hooks separately.
 
 After package validation, `ci.yml` passes its distribution artifact to
 `compatibility.yml`. The minimum and latest supported SDKs each install and
