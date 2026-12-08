@@ -43,7 +43,9 @@ jobs:
 
       - name: Validate in fresh environments
         working-directory: toolframe-sql-sqlite
-        run: bash scripts/validate.sh "$RUNNER_TEMP/validated-dist"
+        run: |
+          uvx prek==0.5.5 run ruff-check ruff-format --all-files --show-diff-on-failure
+          TOOLFRAME_CI_RUFF_CHECKED=1 bash scripts/validate.sh "$RUNNER_TEMP/validated-dist"
 
       - name: Retain validated distributions
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -52,3 +54,9 @@ jobs:
           path: ${{ runner.temp }}/validated-dist/*
           if-no-files-found: error
           retention-days: 7
+
+  compatibility:
+    needs: validate
+    uses: ./.github/workflows/compatibility.yml
+    with:
+      wheel-artifact: python-distributions

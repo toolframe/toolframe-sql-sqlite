@@ -34,7 +34,7 @@ Static checks, with actionlint 1.7.12 available on `PATH`:
 
 ```sh
 bash -n scripts/validate.sh
-actionlint .github/workflows/ci.yml .github/workflows/publish.yml
+actionlint .github/workflows/*.yml
 ```
 
 ## GitHub Actions
@@ -55,6 +55,16 @@ uses the base repository's owner/variable, never the contributor's fork owner.
 Public siblings need no additional token. Private SDK access uses the optional
 read-only `TOOLFRAME_READ_TOKEN` described in [releasing](releasing.md). The default
 `GITHUB_TOKEN` cannot read private siblings; untrusted fork PRs receive no secrets.
+
+Package CI runs the Ruff hooks on tracked files, including Python scripts
+with a shebang and no filename extension. Dispatch `quality.yml` to run the
+same hooks separately.
+
+After package validation, `ci.yml` passes its distribution artifact to
+`compatibility.yml`. The minimum and latest supported SDKs each install and
+test that wheel. Publishing waits for both SDK checks and uploads the same
+distributions. A weekly run builds a wheel and checks the latest compatible
+SDK. A manual compatibility run builds one wheel for both SDK versions.
 
 ## Publication
 
