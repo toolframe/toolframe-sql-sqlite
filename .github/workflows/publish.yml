@@ -51,10 +51,18 @@ jobs:
           path: dependency-selection
       - name: Verify the wheel and sdist before upload
         working-directory: dist
+        shell: bash
         run: |
+          shopt -s dotglob nullglob
           files=(*)
+          wheels=(*.whl)
+          sdists=(*.tar.gz)
           test "${#files[@]}" -eq 2
-          sha256sum --check --strict ../dependency-selection/candidate.sha256
+          test "${#wheels[@]}" -eq 1
+          test "${#sdists[@]}" -eq 1
+          manifest=../dependency-selection/candidate.sha256
+          diff -u <(printf '%s\n' "${files[@]}" | LC_ALL=C sort) <(cut -c67- "$manifest" | LC_ALL=C sort)
+          sha256sum --check --strict "$manifest"
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
