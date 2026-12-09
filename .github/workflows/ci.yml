@@ -21,15 +21,6 @@ jobs:
           path: toolframe-sql-sqlite
           persist-credentials: false
 
-      - name: Check out pinned SDK
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ vars.TOOLFRAME_REPOSITORY_OWNER || github.repository_owner }}/toolframe-sdk
-          token: ${{ secrets.TOOLFRAME_READ_TOKEN || github.token }}
-          ref: 539ced4dbdf9e303ec0f0205a35d65287a480b2a
-          path: toolframe-sdk
-          persist-credentials: false
-
       - name: Set up Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
@@ -43,9 +34,12 @@ jobs:
 
       - name: Validate in fresh environments
         working-directory: toolframe-sql-sqlite
+        env:
+          TOOLFRAME_CI_SELECTION: ${{ runner.temp }}/dependency-selection/latest
         run: |
           uvx prek==0.5.5 run ruff-check ruff-format --all-files --show-diff-on-failure
           TOOLFRAME_CI_RUFF_CHECKED=1 bash scripts/validate.sh "$RUNNER_TEMP/validated-dist"
+          (cd "$RUNNER_TEMP/validated-dist" && sha256sum *.whl *.tar.gz) > "$RUNNER_TEMP/dependency-selection/candidate.sha256"
 
       - name: Retain validated distributions
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -55,8 +49,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Save the verified PyPI selection
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: toolframe-pypi-selection
+          path: ${{ runner.temp }}/dependency-selection
+          if-no-files-found: error
+          retention-days: 7
+
   compatibility:
     needs: validate
     uses: ./.github/workflows/compatibility.yml
     with:
       wheel-artifact: python-distributions
+      selection-artifact: toolframe-pypi-selection

@@ -32,12 +32,6 @@ Follow [PyPI's Trusted Publishing guide](https://docs.pypi.org/trusted-publisher
 Only the publishing job receives `id-token: write`; no PyPI API-token secret is
 needed. Configure environment reviewers and release-tag protections as appropriate.
 
-Jobs that fetch sibling repositories support the optional read-only
-`TOOLFRAME_READ_TOKEN` GitHub secret. It must be able to read those repositories
-while they are private. Public siblings require no extra token; secrets are not
-available to untrusted fork PRs. `TOOLFRAME_REPOSITORY_OWNER` overrides the trusted
-sibling owner where the workflow exposes that variable.
-
 ## Publish and verify
 
 After the release commit and matching tag are available remotely, manually run
@@ -46,11 +40,12 @@ A branch or mismatched tag is rejected. Downloaded files are the artifacts from
 that run; the publishing job does not rebuild them. Published files cannot be
 replaced under the same version.
 
-After PyPI publication, verify a clean installation:
+After PyPI publication, check out the release tag and verify that exact version in a clean environment.
 
 ```sh
+tag=$(git describe --exact-match --tags HEAD)
 uv venv --python 3.14.7 build/consumer
-uv pip install --python build/consumer/bin/python 'toolframe-sql-sqlite==0.4.2'
+uv pip install --python build/consumer/bin/python "toolframe-sql-sqlite==${tag#v}"
 uv pip check --python build/consumer/bin/python
 ```
 

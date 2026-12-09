@@ -18,7 +18,7 @@ Plugins use scoped SQL clients while the provider owns connections, transactions
 In a running [Toolframe application](https://github.com/toolframe/toolframe-core#readme):
 
 ```sh
-toolframe --home APP plugin add pypi:toolframe-sql-sqlite==0.4.2 --enable
+toolframe --home APP plugin add 'pypi:toolframe-sql-sqlite>=0.4.1,<0.5' --enable
 ```
 
 Enable this provider before plugins that require `toolframe.sql`. Use Python

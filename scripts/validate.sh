@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# Run the same validation locally and in GitHub Actions without touching siblings.
+# Run the same validation locally and in GitHub Actions.
 set -euo pipefail
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-sdk_source=${TOOLFRAME_SDK_SOURCE:-"$repo_root/../toolframe-sdk"}
-sdk_revision=539ced4dbdf9e303ec0f0205a35d65287a480b2a
 python_version=3.14.7
 output=${1:-"$repo_root/dist/ci"}
 
@@ -18,12 +16,10 @@ if [[ -n "$(ls -A "$output")" ]]; then
   echo "Output directory must be empty: $output" >&2
   exit 1
 fi
-git -C "$sdk_source" cat-file -e "$sdk_revision^{commit}"
 
 work_root=$(mktemp -d "${TMPDIR:-/tmp}/toolframe-sql-sqlite-ci.XXXXXX")
 trap 'rm -rf "$work_root"' EXIT
 echo "Isolated workspace: $work_root"
-echo "SDK revision: $sdk_revision"
 unset VIRTUAL_ENV PYTHONPATH PYTHONHOME
 export UV_CACHE_DIR="$work_root/uv-cache"
 export UV_PROJECT_ENVIRONMENT="$work_root/test-venv"
@@ -31,15 +27,21 @@ export UV_PYTHON="$python_version"
 export UV_LINK_MODE=copy
 
 project="$work_root/toolframe-sql-sqlite"
-mkdir -p "$project" "$work_root/toolframe-sdk" "$work_root/wheelhouse" "$work_root/dist"
+mkdir -p "$project" "$work_root/dist"
 # Include current tracked and untracked, non-ignored files, never an existing venv/dist.
 git -C "$repo_root" ls-files --cached --others --exclude-standard -z \
   | LC_ALL=C tar -C "$repo_root" --null -T - -cf - \
   | LC_ALL=C tar -C "$project" -xf -
-git -C "$sdk_source" archive "$sdk_revision" | LC_ALL=C tar -C "$work_root/toolframe-sdk" -xf -
 cd "$project"
 
-uv sync --locked --group dev --python "$python_version"
+uv build --no-sources --python "$python_version" --out-dir "$work_root/dist" "$project"
+wheel=("$work_root/dist/"*.whl)
+selection=${TOOLFRAME_CI_SELECTION:-"$work_root/selection"}
+constraints="$work_root/wheel-constraints.txt"
+python=$(uv python find --no-project "$python_version")
+"$python" scripts/ci_dependencies.py select "${wheel[0]}" "$selection" --install-constraints "$constraints"
+uv venv --python "$python_version" "$UV_PROJECT_ENVIRONMENT"
+uv pip install --no-sources --python "$UV_PROJECT_ENVIRONMENT/bin/python" --constraint "$constraints" --group dev --editable .
 "$UV_PROJECT_ENVIRONMENT/bin/python" --version
 if [[ ${TOOLFRAME_CI_RUFF_CHECKED:-0} != 1 ]]; then
   "$UV_PROJECT_ENVIRONMENT/bin/ruff" check src tests scripts
@@ -48,9 +50,6 @@ fi
 "$UV_PROJECT_ENVIRONMENT/bin/python" -m pytest -q
 bash -n scripts/validate.sh
 
-# Build with publishable metadata; the wheel is built from the new sdist by default.
-uv build --no-sources --python "$python_version" --out-dir "$work_root/wheelhouse" "$work_root/toolframe-sdk"
-uv build --no-sources --python "$python_version" --out-dir "$work_root/dist" "$project"
 uv venv --python "$python_version" "$work_root/package-tools"
 uv pip install --python "$work_root/package-tools/bin/python" 'twine==7.0.0'
 "$work_root/package-tools/bin/python" -m twine check --strict "$work_root/dist/"*
@@ -88,7 +87,7 @@ PY
 # Install only built wheels plus their real dependencies into a second, fresh venv.
 uv venv --python "$python_version" "$work_root/wheel-venv"
 uv pip install --python "$work_root/wheel-venv/bin/python" \
-  "$work_root/wheelhouse/"*.whl "$work_root/dist/"*.whl
+  --constraint "$constraints" "${wheel[0]}"
 uv pip check --python "$work_root/wheel-venv/bin/python"
 mkdir "$work_root/smoke"
 cd "$work_root/smoke"
@@ -118,9 +117,8 @@ print("Installed wheel imports and plugin entry point passed")
 PY
 
 # Exercise the actual storage suite against the installed wheel, outside its source tree.
-uv export --project "$project" --locked --only-group dev --no-hashes \
-  --output-file "$work_root/dev-requirements.txt" > /dev/null
-uv pip install --python "$work_root/wheel-venv/bin/python" -r "$work_root/dev-requirements.txt"
+uv pip install --no-sources --python "$work_root/wheel-venv/bin/python" \
+  --constraint "$constraints" --group "$project/pyproject.toml:dev"
 cp -R "$project/tests" "$work_root/smoke/tests"
 "$work_root/wheel-venv/bin/python" -I -m pytest -q -c "$project/pyproject.toml" \
   --import-mode=importlib "$work_root/smoke/tests"
