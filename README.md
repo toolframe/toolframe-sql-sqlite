@@ -13,6 +13,8 @@
 Give each Toolframe plugin a managed SQLite database.
 Plugins use scoped SQL clients while the provider owns connections, transactions and migrations.
 
+[Toolframe Docs](https://toolframe.github.io/toolframe-docs/) · [Use SQLite for plugin data](https://toolframe.github.io/toolframe-docs/plugins/sql-sqlite/)
+
 ## Quick start
 
 In a running [Toolframe application](https://github.com/toolframe/toolframe-core#readme):
